@@ -1,20 +1,69 @@
-CC     = cc
-CFLAGS = -std=c17 -Wall -Wextra -Wpedantic -fno-strict-aliasing -Iinclude -Isrc
- 
-SRC = src/main.c src/heap.c
-OUT = build/demo
- 
-all: $(OUT)
- 
-$(OUT): $(SRC) include/my_alloc.h src/internal.h
-	mkdir -p build
-	$(CC) $(CFLAGS) $(SRC) -o $(OUT)
- 
-run: $(OUT)
-	./$(OUT)
- 
+# Mini allocator build.
+#
+#   make                      build build/demo
+#   make run                  build and run the demo
+#   make test                 build and run build/tests
+#   make debug                build and run tests and demo with ASan + UBSan
+#   make clean                remove build/
+#
+# Every target accepts a different heap size, e.g.  make HEAP_SIZE=4096 test
+# Changing HEAP_SIZE (or CC/CFLAGS) between runs triggers a rebuild.
+
+CC        = cc
+HEAP_SIZE = 1048576
+
+CPPFLAGS    = -Iinclude -Isrc -DHEAP_SIZE=$(HEAP_SIZE)
+CFLAGS      = -std=c17 -Wall -Wextra -Wpedantic -fno-strict-aliasing
+DEBUG_FLAGS = -g -O0 -fsanitize=address,undefined -fno-sanitize-recover=all \
+              -fno-omit-frame-pointer
+
+# Allocator sources: every src/*.c except the demo's main.c, so new files
+# (alloc.c, heap_check.c, heap_print.c, free.c) are picked up automatically.
+LIB_SRC = $(filter-out src/main.c,$(wildcard src/*.c))
+HEADERS = include/my_alloc.h src/internal.h
+
+BUILD = build
+DBG   = build/debug
+
+RELEASE_CMD = $(CC) $(CPPFLAGS) $(CFLAGS)
+DEBUG_CMD   = $(CC) $(CPPFLAGS) $(CFLAGS) $(DEBUG_FLAGS)
+
+all: $(BUILD)/demo
+
+run: $(BUILD)/demo
+	./$(BUILD)/demo
+
+test: $(BUILD)/tests
+	./$(BUILD)/tests
+
+debug: $(DBG)/tests $(DBG)/demo
+	./$(DBG)/tests
+	./$(DBG)/demo
+
+$(BUILD)/demo: src/main.c $(LIB_SRC) $(HEADERS) $(BUILD)/flags
+	$(RELEASE_CMD) src/main.c $(LIB_SRC) -o $@
+
+$(BUILD)/tests: tests/test_main.c $(LIB_SRC) $(HEADERS) $(BUILD)/flags
+	$(RELEASE_CMD) tests/test_main.c $(LIB_SRC) -o $@
+
+$(DBG)/demo: src/main.c $(LIB_SRC) $(HEADERS) $(DBG)/flags
+	$(DEBUG_CMD) src/main.c $(LIB_SRC) -o $@
+
+$(DBG)/tests: tests/test_main.c $(LIB_SRC) $(HEADERS) $(DBG)/flags
+	$(DEBUG_CMD) tests/test_main.c $(LIB_SRC) -o $@
+
+# Flag stamps: rewritten only when the compile command changes, so e.g.
+# "make HEAP_SIZE=4096 test" after "make test" rebuilds instead of reusing
+# a binary compiled for the old heap size.
+$(BUILD)/flags: FORCE
+	@mkdir -p $(@D)
+	@echo '$(RELEASE_CMD)' | cmp -s - $@ || echo '$(RELEASE_CMD)' > $@
+
+$(DBG)/flags: FORCE
+	@mkdir -p $(@D)
+	@echo '$(DEBUG_CMD)' | cmp -s - $@ || echo '$(DEBUG_CMD)' > $@
+
 clean:
-	rm -rf build
- 
-.PHONY: all run clean
- 
+	rm -rf $(BUILD)
+
+.PHONY: all run test debug clean FORCE
