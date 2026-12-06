@@ -4,6 +4,7 @@
 #   make run                  build and run the demo
 #   make test                 build and run build/tests
 #   make debug                build and run tests and demo with ASan + UBSan
+#   make test-free            build and run Person A's my_free checks
 #   make clean                remove build/
 #
 # Every target accepts a different heap size, e.g.  make HEAP_SIZE=4096 test
@@ -46,6 +47,12 @@ $(BUILD)/demo: src/main.c $(LIB_SRC) $(HEADERS) $(BUILD)/flags
 $(BUILD)/tests: tests/test_main.c $(LIB_SRC) $(HEADERS) $(BUILD)/flags
 	$(RELEASE_CMD) tests/test_main.c $(LIB_SRC) -o $@
 
+test-free: $(BUILD)/test_free
+	./$(BUILD)/test_free
+
+$(BUILD)/test_free: tests/test_free.c $(LIB_SRC) $(HEADERS) $(BUILD)/flags
+	$(RELEASE_CMD) tests/test_free.c $(LIB_SRC) -o $@
+
 $(DBG)/demo: src/main.c $(LIB_SRC) $(HEADERS) $(DBG)/flags
 	$(DEBUG_CMD) src/main.c $(LIB_SRC) -o $@
 
@@ -66,4 +73,4 @@ $(DBG)/flags: FORCE
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run test debug clean FORCE
+.PHONY: all run test test-free debug clean FORCE
