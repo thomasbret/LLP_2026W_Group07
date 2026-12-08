@@ -64,4 +64,9 @@ static inline unsigned char *block_end(const block_t *b) {
 }
 
 
+/* Week 3: free and coalescing. */
+block_t *find_payload_block(const void *ptr);  /* free.c: block whose payload starts at ptr, or NULL */
+void coalesce(block_t *b);                     /* coalesce.c: merge b with free physical neighbours */
+
+
 #endif /* INTERNAL_H */
