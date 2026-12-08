@@ -11,10 +11,6 @@
 #include "internal.h"
 #include "my_alloc.h"
 
-/* Upper bound on the number of blocks the heap can hold. Used to stop the
- * walk if a corrupted next link forms a loop. */
-#define MAX_BLOCKS (HEAP_SIZE / (HEADER_SIZE + MIN_PAYLOAD))
-
 /*
  * Return the block whose payload starts exactly at ptr, or NULL if none does.
  * Free blocks are returned too, so my_free() can tell a double free apart
