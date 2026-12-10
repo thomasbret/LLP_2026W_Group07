@@ -1,4 +1,5 @@
-/* Week 2 tests: allocation, splitting, invalid requests, exhaustion, layout.
+/* Allocator tests: allocation, splitting, freeing, coalescing, invalid
+ * requests, exhaustion, layout.
  *
  * Every test starts from heap_init(), and heap_check() runs after every
  * allocator operation (via INIT() and ALLOC()). Expected sizes and offsets
@@ -36,6 +37,7 @@ static bool check_at(bool ok, const char *expr, const char *file, int line) {
 /* Allocator calls that run heap_check() right after the operation. */
 #define INIT()   init_checked(__FILE__, __LINE__)
 #define ALLOC(n) alloc_checked((n), __FILE__, __LINE__)
+#define FREE(p)  free_checked((p), __FILE__, __LINE__)
 
 static void init_checked(const char *file, int line) {
     heap_init();
@@ -46,6 +48,12 @@ static void *alloc_checked(size_t size, const char *file, int line) {
     void *p = my_alloc(size);
     check_at(heap_check() == 0, "heap_check() == 0 after my_alloc()", file, line);
     return p;
+}
+
+static my_free_status free_checked(void *ptr, const char *file, int line) {
+    my_free_status st = my_free(ptr);
+    check_at(heap_check() == 0, "heap_check() == 0 after my_free()", file, line);
+    return st;
 }
 
 /* ---------------------------------------------------------------- helpers */
@@ -453,6 +461,227 @@ static void test_check_detects_corruption(void) {
     INIT();
 }
 
+/*  Week 3 tests */
+
+static void test_free_and_reuse(void) {
+    const size_t sa = 2 * ALIGNMENT;
+    const size_t sb = 4 * ALIGNMENT;
+    const size_t sc = 2 * ALIGNMENT;
+
+    INIT();
+    unsigned char *a = ALLOC(sa);
+    unsigned char *b = ALLOC(sb);
+    unsigned char *c = ALLOC(sc);
+    if (!CHECK(payload_ok(a, sa) && payload_ok(b, sb) && payload_ok(c, sc))) return;
+
+    memset(a, 0xAA, sa);
+    memset(c, 0xCC, sc);
+
+    /* Free middle block (surrounded by used blocks, so no merge). */
+    CHECK(FREE(b) == MY_FREE_OK);
+    CHECK(count_blocks() == 4);
+    CHECK(block_at(1) != NULL && block_at(1)->is_free && block_at(1)->size == sb);
+
+    /* First-fit reuses the exact freed slot without disturbing neighbours. */
+    unsigned char *b2 = ALLOC(sb);
+    if (!CHECK(payload_ok(b2, sb))) return;
+    CHECK(b2 == b);
+    CHECK(!header_of(b2)->is_free && header_of(b2)->size == sb);
+    memset(b2, 0xBB, sb);
+
+    bool intact = true;
+    for (size_t i = 0; i < sa; i++) intact = intact && a[i] == 0xAA;
+    for (size_t i = 0; i < sc; i++) intact = intact && c[i] == 0xCC;
+    CHECK(intact);
+    CHECK_LAYOUT();
+
+    /* Reusing a larger freed block with a smaller request splits it again. */
+    const size_t big = HEADER_SIZE + 3 * ALIGNMENT;
+    INIT();
+    void *x = ALLOC(ALIGNMENT);
+    void *y = ALLOC(big);
+    void *z = ALLOC(ALIGNMENT);
+    if (!CHECK(payload_ok(x, ALIGNMENT) && payload_ok(y, big) && payload_ok(z, ALIGNMENT))) return;
+
+    CHECK(FREE(y) == MY_FREE_OK);
+    void *y1 = ALLOC(ALIGNMENT);
+    if (!CHECK(payload_ok(y1, ALIGNMENT))) return;
+    CHECK(y1 == y);
+    CHECK(block_at(1) != NULL && !block_at(1)->is_free && block_at(1)->size == ALIGNMENT);
+    CHECK(block_at(2) != NULL && block_at(2)->is_free
+          && block_at(2)->size == big - ALIGNMENT - HEADER_SIZE);
+    CHECK_LAYOUT();
+}
+
+static void test_merge_with_next(void) {
+    const size_t sa = 2 * ALIGNMENT;
+    const size_t sb = 3 * ALIGNMENT;
+    const size_t sc = 2 * ALIGNMENT;
+
+    INIT();
+    void *a = ALLOC(sa);
+    void *b = ALLOC(sb);
+    void *c = ALLOC(sc);
+    if (!CHECK(payload_ok(a, sa) && payload_ok(b, sb) && payload_ok(c, sc))) return;
+    CHECK(count_blocks() == 4);
+
+    /* Free b first, then a -> a (first block) merges forward with b. */
+    CHECK(FREE(b) == MY_FREE_OK);
+    CHECK(count_blocks() == 4);
+
+    CHECK(FREE(a) == MY_FREE_OK);
+    CHECK(count_blocks() == 3);
+    CHECK(block_at(0) != NULL && block_at(0)->is_free);
+    CHECK(block_at(0)->size == sa + HEADER_SIZE + sb);
+    CHECK(block_at(1) == header_of(c) && !block_at(1)->is_free);
+    CHECK_LAYOUT();
+}
+
+static void test_merge_with_prev(void) {
+    const size_t sa = 2 * ALIGNMENT;
+    const size_t sb = 3 * ALIGNMENT;
+    const size_t sc = 2 * ALIGNMENT;
+
+    INIT();
+    void *a = ALLOC(sa);
+    void *b = ALLOC(sb);
+    void *c = ALLOC(sc);
+    if (!CHECK(payload_ok(a, sa) && payload_ok(b, sb) && payload_ok(c, sc))) return;
+    CHECK(count_blocks() == 4);
+
+    /* Free a first, then b -> b merges backward into a. */
+    CHECK(FREE(a) == MY_FREE_OK);
+    CHECK(count_blocks() == 4);
+
+    CHECK(FREE(b) == MY_FREE_OK);
+    CHECK(count_blocks() == 3);
+    CHECK(block_at(0) != NULL && block_at(0)->is_free);
+    CHECK(block_at(0)->size == sa + HEADER_SIZE + sb);
+    CHECK(block_at(1) == header_of(c) && !block_at(1)->is_free);
+    CHECK_LAYOUT();
+}
+
+static void test_merge_with_both(void) {
+    const size_t sa = 2 * ALIGNMENT;
+    const size_t sb = 3 * ALIGNMENT;
+    const size_t sc = 4 * ALIGNMENT;
+    const size_t sd = 2 * ALIGNMENT;
+
+    INIT();
+    void *a = ALLOC(sa);
+    void *b = ALLOC(sb);
+    void *c = ALLOC(sc);
+    void *d = ALLOC(sd);
+    if (!CHECK(payload_ok(a, sa) && payload_ok(b, sb)
+               && payload_ok(c, sc) && payload_ok(d, sd))) return;
+    CHECK(count_blocks() == 5);
+
+    /* Free a and c, leaving b boxed between two free blocks. */
+    CHECK(FREE(a) == MY_FREE_OK);
+    CHECK(FREE(c) == MY_FREE_OK);
+    CHECK(count_blocks() == 5);
+
+    /* Free b -> merges with both a (prev) and c (next). */
+    CHECK(FREE(b) == MY_FREE_OK);
+    CHECK(count_blocks() == 3);
+    CHECK(block_at(0) != NULL && block_at(0)->is_free);
+    CHECK(block_at(0)->size == sa + HEADER_SIZE + sb + HEADER_SIZE + sc);
+    CHECK(block_at(1) == header_of(d) && !block_at(1)->is_free);
+    CHECK_LAYOUT();
+
+    /* Free d -> merges with both the merged prefix and the trailing free rest. */
+    CHECK(FREE(d) == MY_FREE_OK);
+    CHECK(count_blocks() == 1);
+    CHECK(first_block()->is_free && first_block()->size == TOTAL_PAYLOAD);
+    CHECK_LAYOUT();
+}
+
+static void test_alloc_after_merge(void) {
+    const size_t sa = 4 * ALIGNMENT;
+    const size_t sb = 4 * ALIGNMENT;
+    const size_t merged_size = sa + HEADER_SIZE + sb;
+
+    INIT();
+    void *a = ALLOC(sa);
+    void *b = ALLOC(sb);
+    if (!CHECK(payload_ok(a, sa) && payload_ok(b, sb))) return;
+
+    /* Occupy the entire trailing free space so no other free block exists. */
+    const block_t *rest = block_at(2);
+    if (!CHECK(rest != NULL && rest->is_free)) return;
+    void *tail = ALLOC(rest->size);
+    if (!CHECK(payload_ok(tail, rest->size))) return;
+    CHECK(count_free_blocks() == 0);
+
+    /* Freeing only a is not enough for merged_size. */
+    CHECK(FREE(a) == MY_FREE_OK);
+    take_snapshot();
+    CHECK(ALLOC(merged_size) == NULL);
+    CHECK(heap_unchanged());
+
+    /* Freeing b merges a and b; now merged_size fits. */
+    CHECK(FREE(b) == MY_FREE_OK);
+    void *p = ALLOC(merged_size);
+    if (!CHECK(payload_ok(p, merged_size))) return;
+    CHECK(p == a);
+    memset(p, 0x5A, merged_size);
+    CHECK(heap_check() == 0);
+    CHECK_LAYOUT();
+
+    /* Freeing the last block (next == NULL) and p restores a single free block. */
+    CHECK(FREE(tail) == MY_FREE_OK);
+    CHECK(FREE(p) == MY_FREE_OK);
+    CHECK(count_blocks() == 1);
+    CHECK(first_block()->is_free && first_block()->size == TOTAL_PAYLOAD);
+    CHECK_LAYOUT();
+}
+
+static void test_free_errors(void) {
+    const size_t sa = 2 * ALIGNMENT;
+    const size_t sb = 3 * ALIGNMENT;
+    const size_t sc = 2 * ALIGNMENT;
+
+    INIT();
+    unsigned char *a = ALLOC(sa);
+    unsigned char *b = ALLOC(sb);
+    unsigned char *c = ALLOC(sc);
+    if (!CHECK(payload_ok(a, sa) && payload_ok(b, sb) && payload_ok(c, sc))) return;
+
+    /* NULL pointer. */
+    take_snapshot();
+    CHECK(FREE(NULL) == MY_FREE_NULL);
+    CHECK(heap_unchanged());
+
+    /* Unrelated pointers (stack variable and buffer outside the heap). */
+    int local = 42;
+    take_snapshot();
+    CHECK(FREE(&local) == MY_FREE_INVALID);
+    CHECK(FREE(snapshot) == MY_FREE_INVALID);
+    CHECK(heap_unchanged());
+
+    /* Pointers into the middle of a payload or to a header instead of a payload. */
+    take_snapshot();
+    CHECK(FREE(a + 1) == MY_FREE_INVALID);
+    CHECK(FREE(b + ALIGNMENT) == MY_FREE_INVALID);
+    CHECK(FREE(heap_base()) == MY_FREE_INVALID);
+    CHECK(FREE(b - HEADER_SIZE) == MY_FREE_INVALID);
+    CHECK(heap_unchanged());
+
+    /* Double free of a middle block (a and c are used, so b keeps its header). */
+    CHECK(FREE(b) == MY_FREE_OK);
+    take_snapshot();
+    CHECK(FREE(b) == MY_FREE_DOUBLE);
+    CHECK(heap_unchanged());
+
+    /* Double free after a forward merge (a keeps its header at heap[0]). */
+    CHECK(FREE(a) == MY_FREE_OK);
+    take_snapshot();
+    CHECK(FREE(a) == MY_FREE_DOUBLE);
+    CHECK(heap_unchanged());
+
+    CHECK_LAYOUT();
+}
+
 /* ------------------------------------------------------------------- main */
 
 int main(void) {
@@ -471,6 +700,12 @@ int main(void) {
         { "exhaustion, small blocks", test_exhaustion_small_blocks },
         { "first and last block",    test_first_and_last_block },
         { "heap_check detects corruption", test_check_detects_corruption },
+        { "free and reuse",          test_free_and_reuse },
+        { "merge with next",         test_merge_with_next },
+        { "merge with prev",         test_merge_with_prev },
+        { "merge with both",         test_merge_with_both },
+        { "alloc after merge",       test_alloc_after_merge },
+        { "free error cases",        test_free_errors },
     };
     const size_t n = sizeof tests / sizeof tests[0];
 

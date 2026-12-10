@@ -1,6 +1,6 @@
-/* Demo: shows the heap after each step. Build with  make run  or, for a
- * smaller heap that is easier to read,  make HEAP_SIZE=4096 run  .
- * Allocation part only; the my_free() part follows in Phase 3. */
+/* Demo: shows the heap after each step (allocation, splitting, freeing,
+ * coalescing, and error handling). Build with  make run  or, for a smaller
+ * heap that is easier to read,  make HEAP_SIZE=4096 run  . */
 #include <stdint.h>
 #include <stdio.h>
 
@@ -25,6 +25,21 @@ static void *demo_alloc(size_t size) {
     return p;
 }
 
+static const char *free_status_name(my_free_status st) {
+    switch (st) {
+    case MY_FREE_OK:      return "MY_FREE_OK";
+    case MY_FREE_NULL:    return "MY_FREE_NULL";
+    case MY_FREE_INVALID: return "MY_FREE_INVALID";
+    case MY_FREE_DOUBLE:  return "MY_FREE_DOUBLE";
+    }
+    return "UNKNOWN";
+}
+
+static void demo_free(const char *label, void *p) {
+    my_free_status st = my_free(p);
+    printf("my_free(%s) -> %s\n", label, free_status_name(st));
+}
+
 int main(void) {
     printf("HEAP_SIZE = %zu, ALIGNMENT = %zu, HEADER_SIZE = %zu\n",
            (size_t)HEAP_SIZE, (size_t)ALIGNMENT, (size_t)HEADER_SIZE);
@@ -46,6 +61,40 @@ int main(void) {
     while (demo_alloc(HEAP_SIZE / 8) != NULL) {
     }
     show("out of space: the next chunk no longer fits");
+
+    /* Freeing, coalescing, reuse, and error handling. */
+    heap_init();
+    void *a = demo_alloc(64);
+    void *b = demo_alloc(96);
+    void *c = demo_alloc(64);
+    void *d = demo_alloc(48);
+    show("fresh heap with 4 allocations (split)");
+
+    demo_free("a", a);
+    demo_free("c", c);
+    show("after freeing a and c: two isolated free blocks (no merge yet)");
+
+    demo_free("b", b);
+    show("after freeing b: a, b, and c merge into one larger free block");
+
+    printf("\n== invalid and double frees leave the heap unchanged ==\n");
+    int local = 0;
+    demo_free("NULL", NULL);
+    demo_free("&local", &local);
+    demo_free("d + 1", (unsigned char *)d + 1);
+    demo_free("a again", a);
+    show("after rejected frees: heap is unchanged");
+
+    void *e = demo_alloc(512);
+    show("after my_alloc(512): too big for the 288-byte hole, placed after d");
+
+    void *reused = demo_alloc(200);
+    show("after my_alloc(200): fits in and splits the 288-byte free block");
+
+    demo_free("d", d);
+    demo_free("e", e);
+    demo_free("reused", reused);
+    show("after freeing d, e, and reused: back to one single free block");
 
     return 0;
 }
