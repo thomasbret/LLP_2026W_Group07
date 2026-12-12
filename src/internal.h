@@ -17,6 +17,10 @@
 #define HEADER_SIZE ALIGN_UP(sizeof(block_t))
 #define BLOCK_MAGIC 0xA110CA7Eu
 
+/* Upper bound on the number of blocks the heap can hold. Used to stop the
+ * walk if a corrupted next link forms a loop. */
+#define MAX_BLOCKS (HEAP_SIZE / (HEADER_SIZE + MIN_PAYLOAD))
+
 
 typedef struct block {
     size_t          size;       /* payload size in bytes, always a multiple of ALIGNMENT */
