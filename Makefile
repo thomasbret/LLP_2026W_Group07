@@ -14,7 +14,7 @@ CC        = cc
 HEAP_SIZE = 1048576
 
 CPPFLAGS    = -Iinclude -Isrc -DHEAP_SIZE=$(HEAP_SIZE)
-CFLAGS      = -std=c17 -Wall -Wextra -Wpedantic -fno-strict-aliasing
+CFLAGS      = -std=c17 -Wall -Wextra -Wpedantic -Werror -fno-strict-aliasing
 DEBUG_FLAGS = -g -O0 -fsanitize=address,undefined -fno-sanitize-recover=all \
               -fno-omit-frame-pointer
 
