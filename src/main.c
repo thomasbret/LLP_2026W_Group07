@@ -86,10 +86,10 @@ int main(void) {
     show("after rejected frees: heap is unchanged");
 
     void *e = demo_alloc(512);
-    show("after my_alloc(512): too big for the 288-byte hole, placed after d");
+    show("after my_alloc(512): too big for the merged free block, placed after d");
 
     void *reused = demo_alloc(200);
-    show("after my_alloc(200): fits in and splits the 288-byte free block");
+    show("after my_alloc(200): fits in and splits the merged free block");
 
     demo_free("d", d);
     demo_free("e", e);
