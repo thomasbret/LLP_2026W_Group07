@@ -3,13 +3,13 @@
  */
 #include "internal.h"
 
-void merge(block_t *b1, block_t *b2) {
+static void merge(block_t *b1, block_t *b2) {
     b1->size += HEADER_SIZE + b2->size;
     b1->next = b2->next;
     b2->magic = 0;
 }
 
-block_t *find_prev_block(block_t *target) {
+static block_t *find_prev_block(block_t *target) {
     block_t *b = (block_t *) heap_base();
 
     // If this is the first block, return NULL

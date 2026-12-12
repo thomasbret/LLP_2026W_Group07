@@ -83,9 +83,6 @@ static const block_t *first_block(void) {
     return (const block_t *)heap_base();
 }
 
-/* Upper bound on the number of blocks; guards walks against cycles. */
-//#define MAX_BLOCKS ((size_t)HEAP_SIZE / (HEADER_SIZE + MIN_PAYLOAD))
-
 /* The following walk the chain via next. They are only meaningful after
  * heap_check() has passed, which every test verifies first. */
 
