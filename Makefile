@@ -2,7 +2,7 @@
 #
 #   make                      build build/demo
 #   make run                  build and run the demo
-#   make test                 build and run build/tests and build/test_stress
+#   make test                 build and run all tests (tests, test_free, test_stress)
 #   make debug                build and run tests and demo with ASan + UBSan
 #   make test-free            build and run Person A's my_free checks
 #   make test-stress          build and run the random alloc/free stress test
@@ -39,8 +39,9 @@ all: $(BUILD)/demo
 run: $(BUILD)/demo
 	./$(BUILD)/demo
 
-test: $(BUILD)/tests $(BUILD)/test_stress
+test: $(BUILD)/tests $(BUILD)/test_free $(BUILD)/test_stress
 	./$(BUILD)/tests
+	./$(BUILD)/test_free
 	./$(BUILD)/test_stress
 
 debug: $(DBG)/tests $(DBG)/test_stress $(DBG)/demo
