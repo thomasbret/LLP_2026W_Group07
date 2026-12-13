@@ -1,8 +1,5 @@
 Mini Allocator presentation: proposed speaker split
-Maximum 18 minutes for the whole group. This plan uses about 14:15 of talking
-plus about 1:15 for the 6 changes of speaker, so roughly 15:30 in total.
-That leaves about 2:30 as a buffer for questions or a slow demo.
-Everyone presents the part they built.
+About 15 minutes in total (limit is 18). Everyone presents what they built.
 
 Slide  Topic                                   Speaker    Time
 1      Title                                   Thomas     0:15
@@ -20,21 +17,3 @@ Slide  Topic                                   Speaker    Time
        solve them
 13     What we learned                         Jurgen     0:40
 14     Questions                               everyone
-
-Talking time: 14:15
-
-Notes
-Slides 9 and 10 are the most important ones for the grade. The task says we have to
-point out the parts that cannot be done in a high level language, so do not rush them.
-Every speaker can also point this out on their own slide (slides 3 to 6).
-
-Slide 7: Thomas wrote heap_check, so he could also present it. Then he would speak
-twice, which costs one more change of speaker.
-
-If the rehearsal runs too long, slide 12 is the easiest one to cut.
-
-The demo runs on one laptop that has Docker or gcc. Test it once without internet.
-If the live demo fails, slide 11 already shows the real output.
-
-Change of speaker: the next person stands up during the last sentence of the previous one,
-so we do not lose time between slides.
