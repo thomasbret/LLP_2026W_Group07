@@ -27,7 +27,7 @@ Requires a C17 compiler (`gcc` or `clang`) and `make`, on Linux or macOS.
 | `make test` | Builds and runs all three test suites: main tests, `my_free` checks and the stress test. |
 | `make test-free` | Builds and runs only the `my_free` checks (`tests/test_free.c`). |
 | `make test-stress` | Builds and runs only the random stress test (`tests/test_stress.c`). |
-| `make debug` | Builds and runs the main tests, the stress test and the demo with AddressSanitizer and UndefinedBehaviorSanitizer. |
+| `make debug` | Builds and runs all three test suites and the demo with AddressSanitizer and UndefinedBehaviorSanitizer. |
 | `make clean` | Removes `build/`. |
 
 Every target accepts a different heap size, for example a 4 KiB heap that makes the demo short and the heap easy to fill:
@@ -168,10 +168,10 @@ The allocator never prints and never aborts. It reports problems through return 
 
 - `tests/test_main.c` (20 tests): allocation, rounding, alignment, splitting (including exactly at the split threshold), zero and too-large sizes, exhaustion, first and last block, corruption detection by `heap_check()`, freeing and reuse, merging with the next, the previous and both neighbours, a request that only succeeds after a merge, and all `my_free` error cases. `heap_check()` runs after every single operation.
 - `tests/test_free.c`: `my_free` with `NULL`, unrelated pointers, mid-payload pointers, header pointers, overwritten headers, and double frees.
-- `tests/test_stress.c`: three profiles of 20,000 random `my_alloc`/`my_free` steps each, checked against a reference model of all live allocations. Every payload is filled with its own byte pattern and verified before it is freed, so overlapping blocks are caught. The profiles cover a heap that keeps filling up and fragmenting, many small blocks, and a mostly empty heap where almost every free merges. A fixed-seed random generator makes every run identical, so a failure can be reproduced from the printed profile and step. At the end everything is freed and the heap must be one free block again.
+- `tests/test_stress.c`: three profiles of 20,000 random `my_alloc`/`my_free` steps each, checked against a reference model of up to 48 live allocations. Every payload is filled with its own byte pattern and verified before it is freed, so overlapping blocks are caught. Along the way it also frees pointers into the middle of a payload, which must return `MY_FREE_INVALID`, and frees blocks a second time, which must return `MY_FREE_DOUBLE`. The profiles cover a heap that keeps filling up and fragmenting, many small blocks, and a mostly empty heap where almost every free merges. A fixed-seed random generator makes every run identical, so a failure can be reproduced from the printed profile and step. At the end everything is freed and the heap must be one free block again.
 - "Heap unchanged" is checked byte for byte by comparing a copy of the whole heap.
 - Expected sizes and offsets are computed from `HEADER_SIZE` and `ALIGNMENT`, so the tests pass on any platform and any `HEAP_SIZE` of at least 4 KiB.
-- `make debug` runs the main tests, the stress test and the demo under AddressSanitizer and UndefinedBehaviorSanitizer.
+- `make debug` runs all three test suites and the demo under AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ## Known limitations
 

@@ -3,7 +3,7 @@
 #   make                      build build/demo
 #   make run                  build and run the demo
 #   make test                 build and run all tests (tests, test_free, test_stress)
-#   make debug                build and run tests and demo with ASan + UBSan
+#   make debug                build and run all tests and the demo with ASan + UBSan
 #   make test-free            build and run Person A's my_free checks
 #   make test-stress          build and run the random alloc/free stress test
 #   make clean                remove build/
@@ -44,8 +44,9 @@ test: $(BUILD)/tests $(BUILD)/test_free $(BUILD)/test_stress
 	./$(BUILD)/test_free
 	./$(BUILD)/test_stress
 
-debug: $(DBG)/tests $(DBG)/test_stress $(DBG)/demo
+debug: $(DBG)/tests $(DBG)/test_free $(DBG)/test_stress $(DBG)/demo
 	./$(DBG)/tests
+	./$(DBG)/test_free
 	./$(DBG)/test_stress
 	./$(DBG)/demo
 
@@ -72,6 +73,9 @@ $(DBG)/demo: src/main.c $(LIB_SRC) $(HEADERS) $(DBG)/flags
 
 $(DBG)/tests: tests/test_main.c $(LIB_SRC) $(HEADERS) $(DBG)/flags
 	$(DEBUG_CMD) tests/test_main.c $(LIB_SRC) -o $@
+
+$(DBG)/test_free: tests/test_free.c $(LIB_SRC) $(HEADERS) $(DBG)/flags
+	$(DEBUG_CMD) tests/test_free.c $(LIB_SRC) -o $@
 
 $(DBG)/test_stress: tests/test_stress.c $(LIB_SRC) $(HEADERS) $(DBG)/flags
 	$(DEBUG_CMD) tests/test_stress.c $(LIB_SRC) -o $@
