@@ -54,8 +54,11 @@ int main(void) {
 
     printf("\n== invalid requests leave the heap unchanged ==\n");
     demo_alloc(0);
+    printf("heap_check() = %d\n", heap_check());
     demo_alloc(SIZE_MAX);
+    printf("heap_check() = %d\n", heap_check());
     demo_alloc(HEAP_SIZE);
+    printf("heap_check() = %d\n", heap_check());
 
     printf("\n== filling the heap in chunks of HEAP_SIZE / 8 ==\n");
     while (demo_alloc(HEAP_SIZE / 8) != NULL) {
