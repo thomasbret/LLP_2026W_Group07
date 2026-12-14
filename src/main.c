@@ -1,28 +1,53 @@
-/* Demo: shows the heap after each step (allocation, splitting, freeing,
- * coalescing, and error handling). Build with  make run  or, for a smaller
- * heap that is easier to read,  make HEAP_SIZE=4096 run  . */
+/* Demo: shows the allocator working in 7 short sections that match the
+ * steps on the demo slide.
+ *
+ *   make HEAP_SIZE=4096 run    everything at once
+ *   make HEAP_SIZE=4096 step   pauses after each section until Enter is pressed
+ *
+ * In the heap tables, "header" is the offset where a block's header starts
+ * and "size" is the payload size. my_alloc returns heap + header + 32. */
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "internal.h"
 #include "my_alloc.h"
 
-static void show(const char *title) {
-    printf("\n== %s ==\n", title);
+static int step_mode = 0;
+
+static void pause_here(void) {
+    if (!step_mode)
+        return;
+    printf("\n[press Enter]");
+    fflush(stdout);
+    int ch;
+    while ((ch = getchar()) != '\n' && ch != EOF) {
+    }
+}
+
+static void section(const char *title) {
+    pause_here();
+    printf("\n== %s\n", title);
+}
+
+static void show(void) {
     heap_print();
     printf("heap_check() = %d\n", heap_check());
 }
 
-static void *demo_alloc(size_t size) {
+static void *demo_alloc(const char *name, size_t size) {
     void *p = my_alloc(size);
-    if (p == NULL) {
-        printf("my_alloc(%zu) -> NULL\n", size);
-    } else {
-        size_t offset = (size_t)((unsigned char *)p - heap_base());
-        printf("my_alloc(%zu) -> payload at offset %zu (%s)\n", size, offset,
-               offset % ALIGNMENT == 0 ? "aligned" : "NOT ALIGNED");
-    }
+    if (p == NULL)
+        printf("%s = my_alloc(%zu) -> NULL\n", name, size);
+    else
+        printf("%s = my_alloc(%zu) -> heap + %zu\n", name, size,
+               (size_t)((unsigned char *)p - heap_base()));
     return p;
+}
+
+static void try_alloc(const char *label, size_t size) {
+    void *p = my_alloc(size);
+    printf("my_alloc(%s) -> %s\n", label, p == NULL ? "NULL" : "not NULL (wrong!)");
 }
 
 static const char *free_status_name(my_free_status st) {
@@ -36,87 +61,73 @@ static const char *free_status_name(my_free_status st) {
 }
 
 static void demo_free(const char *label, void *p) {
-    my_free_status st = my_free(p);
-    printf("my_free(%s) -> %s\n", label, free_status_name(st));
+    printf("my_free(%s) -> %s\n", label, free_status_name(my_free(p)));
 }
-static void demo_large(void) {
+
+int main(int argc, char **argv) {
+    step_mode = argc > 1 && strcmp(argv[1], "--step") == 0;
+    printf("Heap: %zu bytes, header: %zu bytes, alignment: %zu\n",
+           (size_t)HEAP_SIZE, (size_t)HEADER_SIZE, (size_t)ALIGNMENT);
+
+    section("1. Allocate 48, 1 and 100 bytes");
     heap_init();
-    void *x = demo_alloc(HEAP_SIZE / 4);
-    void *y = demo_alloc(HEAP_SIZE / 4);
-    void *z = demo_alloc(HEAP_SIZE / 4);
+    demo_alloc("p1", 48);
+    demo_alloc("p2", 1);
+    demo_alloc("p3", 100);
+    show();
 
-    demo_free("x", x);
-    demo_free("z", z);
-    demo_alloc(HEAP_SIZE / 2);
-    show("large request fails, not enough free space");
+    section("2. Invalid requests return NULL");
+    try_alloc("0", 0);
+    try_alloc("SIZE_MAX", SIZE_MAX);
+    try_alloc("HEAP_SIZE", HEAP_SIZE);
+    show();
 
-    demo_free("y", y);
-    show("after freeing y, it merges into one large block");
-
-    demo_alloc(HEAP_SIZE / 2);
-    show("now the large request works");
-}
-int main(void) {
-    printf("HEAP_SIZE = %zu, ALIGNMENT = %zu, HEADER_SIZE = %zu\n",
-           (size_t)HEAP_SIZE, (size_t)ALIGNMENT, (size_t)HEADER_SIZE);
-
-    heap_init();
-    show("after heap_init: one free block");
-
-    demo_alloc(48);
-    demo_alloc(1);
-    demo_alloc(100);
-    show("after 3 allocations: 1 and 100 are rounded up, the free block is split");
-
-    printf("\n== invalid requests leave the heap unchanged ==\n");
-    demo_alloc(0);
-    printf("heap_check() = %d\n", heap_check());
-    demo_alloc(SIZE_MAX);
-    printf("heap_check() = %d\n", heap_check());
-    demo_alloc(HEAP_SIZE);
-    printf("heap_check() = %d\n", heap_check());
-
-    printf("\n== filling the heap in chunks of HEAP_SIZE / 8 ==\n");
-    while (demo_alloc(HEAP_SIZE / 8) != NULL) {
+    section("3. Fill the heap until it is full");
+    while (demo_alloc("chunk", HEAP_SIZE / 8) != NULL) {
     }
-    show("out of space: the next chunk no longer fits");
+    show();
 
-    /* Freeing, coalescing, reuse, and error handling. */
+    section("4. Free blocks and watch them merge");
     heap_init();
-    void *a = demo_alloc(64);
-    void *b = demo_alloc(96);
-    void *c = demo_alloc(64);
-    void *d = demo_alloc(48);
-    show("fresh heap with 4 allocations (split)");
-
+    printf("(new heap)\n");
+    void *a = demo_alloc("a", 64);
+    void *b = demo_alloc("b", 96);
+    void *c = demo_alloc("c", 64);
+    void *d = demo_alloc("d", 48);
+    show();
     demo_free("a", a);
     demo_free("c", c);
-    show("after freeing a and c: two isolated free blocks (no merge yet)");
-
+    show();
     demo_free("b", b);
-    show("after freeing b: a, b, and c merge into one larger free block");
+    show();
 
-    printf("\n== invalid and double frees leave the heap unchanged ==\n");
+    section("5. Invalid and double frees are rejected");
     int local = 0;
     demo_free("NULL", NULL);
     demo_free("&local", &local);
     demo_free("d + 1", (unsigned char *)d + 1);
-    demo_free("a again", a);
-    show("after rejected frees: heap is unchanged");
+    demo_free("a", a);
+    show();
 
-    void *e = demo_alloc(512);
-    show("after my_alloc(512): too big for the merged free block, placed after d");
-
-    void *reused = demo_alloc(200);
-    show("after my_alloc(200): fits in and splits the merged free block");
-
+    section("6. Free the last block: one free block again");
     demo_free("d", d);
-    demo_free("e", e);
-    demo_free("reused", reused);
-    show("after freeing d, e, and reused: back to one single free block");
+    show();
 
-    demo_large();
-    printf("\nLarge block at first cannot be added due to lack of free space, then successfully allocated after freeing and merging.\n");
+    section("7. A large request only fits after a merge");
+    heap_init();
+    printf("(new heap)\n");
+    void *x = demo_alloc("x", HEAP_SIZE / 4);
+    void *y = demo_alloc("y", HEAP_SIZE / 4);
+    void *z = demo_alloc("z", HEAP_SIZE / 4);
+    demo_free("x", x);
+    demo_free("z", z);
+    demo_alloc("big", HEAP_SIZE / 2);
+    show();
+    demo_free("y", y);
+    demo_alloc("big", HEAP_SIZE / 2);
+    show();
 
+    pause_here();
+    printf("\n");
     return 0;
 }

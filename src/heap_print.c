@@ -1,5 +1,8 @@
 /* heap_print(): human-readable view of the heap, one line per block.
  *
+ * Columns: block index, offset of the block's header, payload size, state.
+ * The payload starts HEADER_SIZE bytes after the header.
+ *
  * Offsets are relative to the heap start instead of raw addresses, so the
  * output is identical across runs (no ASLR noise) and easy to compare.
  *
@@ -24,7 +27,7 @@ void heap_print(void) {
     size_t free_bytes = 0;
     size_t largest_free = 0;
 
-    printf("# offset payload state\n");
+    printf(" #  header    size  state\n");
 
     for (;;) {
         if (heap_size - offset < HEADER_SIZE) {
@@ -49,7 +52,7 @@ void heap_print(void) {
             break;
         }
 
-        printf("%zu %zu %zu %s\n", blocks, offset, b->size, b->is_free ? "FREE" : "USED");
+        printf("%2zu %7zu %7zu  %s\n", blocks, offset, b->size, b->is_free ? "FREE" : "USED");
 
         blocks++;
         if (b->is_free) {
@@ -78,7 +81,6 @@ void heap_print(void) {
         offset = end;
     }
 
-    printf("-- %zu blocks, %zu used payload bytes, %zu free payload bytes, "
-           "largest free payload %zu\n",
-           blocks, used_bytes, free_bytes, largest_free);
+    printf("-- %zu used and %zu free bytes, largest free block %zu\n",
+           used_bytes, free_bytes, largest_free);
 }

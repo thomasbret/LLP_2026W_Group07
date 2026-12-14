@@ -2,6 +2,7 @@
 #
 #   make                      build build/demo
 #   make run                  build and run the demo
+#   make step                 run the demo, pausing after each section (press Enter)
 #   make test                 build and run all tests (tests, test_free, test_stress)
 #   make debug                build and run all tests and the demo with ASan + UBSan
 #   make test-free            build and run Person A's my_free checks
@@ -38,6 +39,9 @@ all: $(BUILD)/demo
 
 run: $(BUILD)/demo
 	./$(BUILD)/demo
+
+step: $(BUILD)/demo
+	./$(BUILD)/demo --step
 
 test: $(BUILD)/tests $(BUILD)/test_free $(BUILD)/test_stress
 	./$(BUILD)/tests
@@ -94,4 +98,4 @@ $(DBG)/flags: FORCE
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run test test-free test-stress debug clean FORCE
+.PHONY: all run step test test-free test-stress debug clean FORCE

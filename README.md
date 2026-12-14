@@ -13,7 +13,7 @@ Declared in [`include/my_alloc.h`](include/my_alloc.h):
 | `void heap_init(void)` | Resets the heap to one free block. Call it before anything else; calling it again discards all allocations. |
 | `void *my_alloc(size_t size)` | Returns an aligned pointer to at least `size` usable bytes, or `NULL` (see [Error policy](#error-policy)). |
 | `my_free_status my_free(void *ptr)` | Frees a block returned by `my_alloc` and merges it with free neighbours. Rejects invalid pointers without touching the heap. |
-| `void heap_print(void)` | Prints every block (index, offset, payload size, `FREE`/`USED`) and a summary line. |
+| `void heap_print(void)` | Prints every block (index, header offset, payload size, `FREE`/`USED`) and a summary line. |
 | `int heap_check(void)` | Verifies all heap invariants. Returns `0` if the heap is consistent, otherwise an error code. |
 
 ## Build and run
@@ -24,6 +24,7 @@ Requires a C17 compiler (`gcc` or `clang`) and `make`, on Linux or macOS.
 |---|---|
 | `make` | Builds the demo (`build/demo`). |
 | `make run` | Builds and runs the demo. |
+| `make step` | Runs the demo and pauses after each section until Enter is pressed. |
 | `make test` | Builds and runs all three test suites: main tests, `my_free` checks and the stress test. |
 | `make test-free` | Builds and runs only the `my_free` checks (`tests/test_free.c`). |
 | `make test-stress` | Builds and runs only the random stress test (`tests/test_stress.c`). |
@@ -54,7 +55,10 @@ Changing `HEAP_SIZE` or `STRESS_STEPS` between runs triggers a rebuild automatic
 3. filling the heap until it is full
 4. on a fresh heap: freeing blocks and watching three neighbours merge into one
 5. invalid and double frees, which are rejected and leave the heap unchanged
-6. reusing the merged space, then freeing everything until one free block is left
+6. freeing the last block, so one free block is left
+7. a large request that fails, then fits after the blocks around it are freed and merged
+
+In the heap tables, `header` is where a block's header starts and `size` is the payload size. For presenting, `make HEAP_SIZE=4096 step` pauses after each section.
 
 ### On Windows (without gcc/make)
 
@@ -63,6 +67,7 @@ Install and start [Docker Desktop](https://www.docker.com/products/docker-deskto
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\docker-check.ps1                    # all checks
 powershell -ExecutionPolicy Bypass -File .\docker-check.ps1 run HEAP_SIZE=4096 # the demo
+powershell -ExecutionPolicy Bypass -File .\docker-check.ps1 step HEAP_SIZE=4096 # the demo, step by step
 ```
 
 The script builds and runs everything in a `gcc:14` Linux container. It ends with `All checks passed.` or lists the failed checks.

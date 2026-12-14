@@ -12,8 +12,7 @@ Slide  Topic                                   Speaker    Time
 8      Random stress test                      Gordan     1:00
 9      What Java or Python cannot do           Kevin      1:45
 10     Undefined behaviour we had to avoid     Kevin      1:15
-11     Live demo                               Jurgen     1:45
+11     Live demo                               Jurgen     2:15
 12     Our limits and how real allocators      Jurgen     1:00
        solve them
-13     What we learned                         Jurgen     0:40
-14     Questions                               everyone
+13     Questions                               everyone

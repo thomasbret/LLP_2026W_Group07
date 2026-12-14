@@ -6,6 +6,7 @@
 #
 # Or run a single make target:
 #   powershell -ExecutionPolicy Bypass -File .\docker-check.ps1 run HEAP_SIZE=4096
+#   powershell -ExecutionPolicy Bypass -File .\docker-check.ps1 step HEAP_SIZE=4096
 #
 # The same commands work by hand, one at a time:
 #   docker run --rm -v "${PWD}:/src" -w /src gcc:14 make test
@@ -29,6 +30,13 @@ docker info *> $null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Docker is not running. Start Docker Desktop and try again." -ForegroundColor Red
     exit 1
+}
+
+if ($args -contains "step") {
+    # The step demo waits for Enter: the container needs the keyboard (-it),
+    # and its output must go straight to the terminal, not through a function.
+    docker run --rm -it -v "${root}:/src" -w /src $image make @args
+    exit $LASTEXITCODE
 }
 
 if ($args.Count -gt 0) {
