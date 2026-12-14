@@ -89,8 +89,6 @@ int main(void) {
     void *d = demo_alloc(48);
     show("fresh heap with 4 allocations (split)");
 
-    demo_large();
-    printf("Large block at first cannot be added due to lack of free space, then successfully allocated after freeing and merging.");
     demo_free("a", a);
     demo_free("c", c);
     show("after freeing a and c: two isolated free blocks (no merge yet)");
@@ -116,6 +114,9 @@ int main(void) {
     demo_free("e", e);
     demo_free("reused", reused);
     show("after freeing d, e, and reused: back to one single free block");
+
+    demo_large();
+    printf("\nLarge block at first cannot be added due to lack of free space, then successfully allocated after freeing and merging.\n");
 
     return 0;
 }
