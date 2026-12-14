@@ -39,7 +39,23 @@ static void demo_free(const char *label, void *p) {
     my_free_status st = my_free(p);
     printf("my_free(%s) -> %s\n", label, free_status_name(st));
 }
+static void demo_large(void) {
+    heap_init();
+    void *x = demo_alloc(HEAP_SIZE / 4);
+    void *y = demo_alloc(HEAP_SIZE / 4);
+    void *z = demo_alloc(HEAP_SIZE / 4);
 
+    demo_free("x", x);
+    demo_free("z", z);
+    demo_alloc(HEAP_SIZE / 2);
+    show("large request fails, not enough free space");
+
+    demo_free("y", y);
+    show("after freeing y, it merges into one large block");
+
+    demo_alloc(HEAP_SIZE / 2);
+    show("now the large request works");
+}
 int main(void) {
     printf("HEAP_SIZE = %zu, ALIGNMENT = %zu, HEADER_SIZE = %zu\n",
            (size_t)HEAP_SIZE, (size_t)ALIGNMENT, (size_t)HEADER_SIZE);
@@ -73,6 +89,8 @@ int main(void) {
     void *d = demo_alloc(48);
     show("fresh heap with 4 allocations (split)");
 
+    demo_large();
+    printf("Large block at first cannot be added due to lack of free space, then successfully allocated after freeing and merging.");
     demo_free("a", a);
     demo_free("c", c);
     show("after freeing a and c: two isolated free blocks (no merge yet)");
